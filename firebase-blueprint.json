@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "Camp": {
+      "title": "Camp",
+      "description": "Blood donation camp metadata, live aggregate queue counters, single-called-donor lock, and waiting queue order index (zero PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "venue": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 60 },
+        "scheduleText": { "type": "string", "maxLength": 120 },
+        "contactEmail": { "type": "string", "maxLength": 120 },
+        "helpDeskNote": { "type": "string", "maxLength": 160 },
+        "nextQueueNumber": { "type": "integer" },
+        "nextQueueOrder": { "type": "integer" },
+        "currentlyCalledToken": { "type": "string", "maxLength": 16 },
+        "counts": { "type": "object" },
+        "totalDurationMinutes": { "type": "number" },
+        "durationSampleCount": { "type": "integer" },
+        "waitingQueue": { "type": "array" },
+        "hourlyCounts": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "id",
+        "name",
+        "venue",
+        "city",
+        "scheduleText",
+        "contactEmail",
+        "helpDeskNote",
+        "nextQueueNumber",
+        "nextQueueOrder",
+        "currentlyCalledToken",
+        "counts",
+        "totalDurationMinutes",
+        "durationSampleCount",
+        "waitingQueue",
+        "hourlyCounts",
+        "updatedAt"
+      ]
+    },
+    "Donor": {
+      "title": "Donor",
+      "description": "Full donor registration record including contact details for organizer desk management.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 16, "pattern": "^HQ-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$" },
+        "campId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "token": { "type": "string", "maxLength": 16, "pattern": "^HQ-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$" },
+        "queueNumber": { "type": "integer" },
+        "queueOrder": { "type": "integer" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "mobile": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[6-9][0-9]{9}$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "called", "screening", "donation", "completed", "skipped"]
+        },
+        "isDemo": { "type": "boolean" },
+        "registeredAt": { "type": "string", "maxLength": 40 },
+        "calledAt": { "type": "string", "maxLength": 40 },
+        "screeningAt": { "type": "string", "maxLength": 40 },
+        "donationAt": { "type": "string", "maxLength": 40 },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "skippedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "statusHistory": { "type": "array" }
+      },
+      "required": [
+        "id",
+        "campId",
+        "token",
+        "queueNumber",
+        "queueOrder",
+        "fullName",
+        "mobile",
+        "email",
+        "status",
+        "isDemo",
+        "registeredAt",
+        "calledAt",
+        "screeningAt",
+        "donationAt",
+        "completedAt",
+        "skippedAt",
+        "updatedAt",
+        "statusHistory"
+      ]
+    },
+    "PublicToken": {
+      "title": "PublicToken",
+      "description": "PII-free public tracking projection keyed by token for single-document public lookup.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "maxLength": 16, "pattern": "^HQ-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$" },
+        "campId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "queueNumber": { "type": "integer" },
+        "queueOrder": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "called", "screening", "donation", "completed", "skipped"]
+        },
+        "isDemo": { "type": "boolean" },
+        "registeredAt": { "type": "string", "maxLength": 40 },
+        "calledAt": { "type": "string", "maxLength": 40 },
+        "screeningAt": { "type": "string", "maxLength": 40 },
+        "donationAt": { "type": "string", "maxLength": 40 },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "skippedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "token",
+        "campId",
+        "queueNumber",
+        "queueOrder",
+        "status",
+        "isDemo",
+        "registeredAt",
+        "calledAt",
+        "screeningAt",
+        "donationAt",
+        "completedAt",
+        "skippedAt",
+        "updatedAt"
+      ]
+    },
+    "MobileLock": {
+      "title": "MobileLock",
+      "description": "Atomic duplicate-registration lock keyed by campId_mobile storing only token and queueNumber.",
+      "type": "object",
+      "properties": {
+        "campId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "token": { "type": "string", "maxLength": 16, "pattern": "^HQ-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$" },
+        "queueNumber": { "type": "integer" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["campId", "token", "queueNumber", "isDemo", "createdAt"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "Audit feed entry logging queue state transitions and camp events.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "campId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "token": { "type": "string", "maxLength": 16 },
+        "queueNumber": { "type": "integer" },
+        "action": { "type": "string", "maxLength": 40 },
+        "fromStatus": { "type": "string", "maxLength": 20 },
+        "toStatus": { "type": "string", "maxLength": 20 },
+        "message": { "type": "string", "maxLength": 240 },
+        "isDemo": { "type": "boolean" },
+        "timestamp": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "id",
+        "campId",
+        "token",
+        "queueNumber",
+        "action",
+        "fromStatus",
+        "toStatus",
+        "message",
+        "isDemo",
+        "timestamp"
+      ]
+    },
+    "Organizer": {
+      "title": "Organizer",
+      "description": "Authorized camp organizer allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["organizer"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/camps/{campId}": {
+      "schema": { "$ref": "#/entities/Camp" },
+      "description": "Camp state document containing schedule info, counts, currentlyCalledToken lock, and waiting queue order."
+    },
+    "/donors/{token}": {
+      "schema": { "$ref": "#/entities/Donor" },
+      "description": "Donor registration records with PII; public create, organizer-only read/update/delete."
+    },
+    "/public_tokens/{token}": {
+      "schema": { "$ref": "#/entities/PublicToken" },
+      "description": "PII-free single-token tracking documents readable publicly by exact token ID."
+    },
+    "/mobile_locks/{lockId}": {
+      "schema": { "$ref": "#/entities/MobileLock" },
+      "description": "Per-camp mobile uniqueness locks preventing duplicate registrations."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/Activity" },
+      "description": "Chronological queue activity feed."
+    },
+    "/organizers/{uid}": {
+      "schema": { "$ref": "#/entities/Organizer" },
+      "description": "Organizer role allowlist keyed by Auth UID."
+    }
+  }
+}

@@ -1,0 +1,327 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidToken(token) {
+      return token is string && token.size() == 7 && token.matches('^HQ-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$');
+    }
+
+    function isValidStatus(status) {
+      return status in ['waiting', 'called', 'screening', 'donation', 'completed', 'skipped'];
+    }
+
+    function isNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    // Organizer identity check:
+    // Authorizes the seeded organizer Email/Password account, the verified runtime owner,
+    // or any UID listed in /organizers/{uid}.
+    function isOrganizer() {
+      return isSignedIn() && (
+        request.auth.token.email == 'organizer@healthqueue.demo' ||
+        (request.auth.token.email == 'mdafroze.dev@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/organizers/$(request.auth.uid))
+      );
+    }
+
+    // ---------- Entity Validators ----------
+    function isValidCamp(data, campId) {
+      return data.keys().hasAll([
+        'id', 'name', 'venue', 'city', 'scheduleText', 'contactEmail',
+        'helpDeskNote', 'nextQueueNumber', 'nextQueueOrder', 'currentlyCalledToken',
+        'counts', 'totalDurationMinutes', 'durationSampleCount', 'waitingQueue',
+        'hourlyCounts', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'venue', 'city', 'scheduleText', 'contactEmail',
+        'helpDeskNote', 'nextQueueNumber', 'nextQueueOrder', 'currentlyCalledToken',
+        'counts', 'totalDurationMinutes', 'durationSampleCount', 'waitingQueue',
+        'hourlyCounts', 'updatedAt'
+      ]) &&
+      data.id == campId &&
+      data.id == 'hq-camp-2026' &&
+      data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+      data.venue is string && data.venue.size() > 0 && data.venue.size() <= 120 &&
+      data.city is string && data.city.size() > 0 && data.city.size() <= 60 &&
+      data.scheduleText is string && data.scheduleText.size() > 0 && data.scheduleText.size() <= 120 &&
+      data.contactEmail is string && data.contactEmail.size() > 0 && data.contactEmail.size() <= 120 &&
+      data.helpDeskNote is string && data.helpDeskNote.size() > 0 && data.helpDeskNote.size() <= 160 &&
+      data.nextQueueNumber is int && data.nextQueueNumber >= 0 &&
+      data.nextQueueOrder is int && data.nextQueueOrder >= 0 &&
+      (data.currentlyCalledToken == null || isValidToken(data.currentlyCalledToken)) &&
+      data.counts is map &&
+      data.counts.keys().hasAll(['total', 'waiting', 'called', 'screening', 'donation', 'completed', 'skipped']) &&
+      data.counts.keys().hasOnly(['total', 'waiting', 'called', 'screening', 'donation', 'completed', 'skipped']) &&
+      data.counts.total is int && data.counts.total >= 0 &&
+      data.counts.waiting is int && data.counts.waiting >= 0 &&
+      data.counts.called is int && data.counts.called >= 0 &&
+      data.counts.called <= 1 &&
+      data.counts.screening is int && data.counts.screening >= 0 &&
+      data.counts.donation is int && data.counts.donation >= 0 &&
+      data.counts.completed is int && data.counts.completed >= 0 &&
+      data.counts.skipped is int && data.counts.skipped >= 0 &&
+      data.totalDurationMinutes is number && data.totalDurationMinutes >= 0 &&
+      data.durationSampleCount is int && data.durationSampleCount >= 0 &&
+      data.waitingQueue is list && data.waitingQueue.size() <= 500 &&
+      (data.waitingQueue.size() == 0 || (data.waitingQueue[0] is map && data.waitingQueue[0].keys().hasOnly(['token', 'queueOrder']))) &&
+      data.hourlyCounts is map &&
+      data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    function isValidDonor(data, docId) {
+      return data.keys().hasAll([
+        'id', 'campId', 'token', 'queueNumber', 'queueOrder', 'fullName',
+        'mobile', 'email', 'status', 'isDemo', 'registeredAt', 'calledAt',
+        'screeningAt', 'donationAt', 'completedAt', 'skippedAt', 'updatedAt', 'statusHistory'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'campId', 'token', 'queueNumber', 'queueOrder', 'fullName',
+        'mobile', 'email', 'status', 'isDemo', 'registeredAt', 'calledAt',
+        'screeningAt', 'donationAt', 'completedAt', 'skippedAt', 'updatedAt', 'statusHistory'
+      ]) &&
+      data.id == docId &&
+      data.token == docId &&
+      isValidToken(data.token) &&
+      data.campId == 'hq-camp-2026' &&
+      data.queueNumber is int && data.queueNumber >= 1 &&
+      data.queueOrder is int && data.queueOrder >= 1 &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+      data.mobile is string && data.mobile.size() == 10 && data.mobile.matches('^[6-9][0-9]{9}$') &&
+      data.email is string && data.email.size() <= 120 &&
+      isValidStatus(data.status) &&
+      data.isDemo is bool &&
+      data.registeredAt is string && data.registeredAt.size() > 0 && data.registeredAt.size() <= 40 &&
+      isNullableString(data.calledAt, 40) &&
+      isNullableString(data.screeningAt, 40) &&
+      isNullableString(data.donationAt, 40) &&
+      isNullableString(data.completedAt, 40) &&
+      isNullableString(data.skippedAt, 40) &&
+      data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40 &&
+      data.statusHistory is list && data.statusHistory.size() >= 1 && data.statusHistory.size() <= 20 &&
+      data.statusHistory[0] is map;
+    }
+
+    function isValidPublicToken(data, docId) {
+      return data.keys().hasAll([
+        'token', 'campId', 'queueNumber', 'queueOrder', 'status', 'isDemo',
+        'registeredAt', 'calledAt', 'screeningAt', 'donationAt', 'completedAt',
+        'skippedAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'token', 'campId', 'queueNumber', 'queueOrder', 'status', 'isDemo',
+        'registeredAt', 'calledAt', 'screeningAt', 'donationAt', 'completedAt',
+        'skippedAt', 'updatedAt'
+      ]) &&
+      data.token == docId &&
+      isValidToken(data.token) &&
+      data.campId == 'hq-camp-2026' &&
+      data.queueNumber is int && data.queueNumber >= 1 &&
+      data.queueOrder is int && data.queueOrder >= 1 &&
+      isValidStatus(data.status) &&
+      data.isDemo is bool &&
+      data.registeredAt is string && data.registeredAt.size() > 0 && data.registeredAt.size() <= 40 &&
+      isNullableString(data.calledAt, 40) &&
+      isNullableString(data.screeningAt, 40) &&
+      isNullableString(data.donationAt, 40) &&
+      isNullableString(data.completedAt, 40) &&
+      isNullableString(data.skippedAt, 40) &&
+      data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    function isValidMobileLock(data, lockId) {
+      return data.keys().hasAll(['campId', 'token', 'queueNumber', 'isDemo', 'createdAt']) &&
+        data.keys().hasOnly(['campId', 'token', 'queueNumber', 'isDemo', 'createdAt']) &&
+        data.campId == 'hq-camp-2026' &&
+        lockId.matches('^hq-camp-2026_[6-9][0-9]{9}$') &&
+        isValidToken(data.token) &&
+        data.queueNumber is int && data.queueNumber >= 1 &&
+        data.isDemo is bool &&
+        data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    function isValidActivity(data, activityId) {
+      return data.keys().hasAll([
+        'id', 'campId', 'token', 'queueNumber', 'action',
+        'fromStatus', 'toStatus', 'message', 'isDemo', 'timestamp'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'campId', 'token', 'queueNumber', 'action',
+        'fromStatus', 'toStatus', 'message', 'isDemo', 'timestamp'
+      ]) &&
+      data.id == activityId &&
+      data.campId == 'hq-camp-2026' &&
+      data.token is string && data.token.size() > 0 && data.token.size() <= 16 &&
+      (data.queueNumber == null || (data.queueNumber is int && data.queueNumber >= 1)) &&
+      data.action is string && data.action.size() > 0 && data.action.size() <= 40 &&
+      isNullableString(data.fromStatus, 20) &&
+      isNullableString(data.toStatus, 20) &&
+      data.message is string && data.message.size() > 0 && data.message.size() <= 240 &&
+      data.isDemo is bool &&
+      data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 40;
+    }
+
+    function isValidCampRegistrationUpdate() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'nextQueueNumber', 'nextQueueOrder', 'counts', 'waitingQueue', 'hourlyCounts', 'updatedAt'
+      ]) &&
+      incoming().nextQueueNumber == existing().nextQueueNumber + 1 &&
+      incoming().nextQueueOrder == existing().nextQueueOrder + 1 &&
+      incoming().counts.total == existing().counts.total + 1 &&
+      incoming().counts.waiting == existing().counts.waiting + 1 &&
+      incoming().counts.called == existing().counts.called &&
+      incoming().counts.screening == existing().counts.screening &&
+      incoming().counts.donation == existing().counts.donation &&
+      incoming().counts.completed == existing().counts.completed &&
+      incoming().counts.skipped == existing().counts.skipped &&
+      incoming().waitingQueue.size() == existing().waitingQueue.size() + 1;
+    }
+
+    function isValidQueueTransition(fromStatus, toStatus) {
+      return (fromStatus == 'waiting' && (toStatus == 'called' || toStatus == 'skipped')) ||
+        (fromStatus == 'called' && (toStatus == 'screening' || toStatus == 'skipped' || toStatus == 'waiting')) ||
+        (fromStatus == 'screening' && (toStatus == 'donation' || toStatus == 'skipped')) ||
+        (fromStatus == 'donation' && toStatus == 'completed') ||
+        (fromStatus == 'skipped' && toStatus == 'waiting');
+    }
+
+    // ---------- Collection Rules ----------
+
+    // 1. Camps: public single-doc get (zero PII), initial bootstrap create,
+    // atomic registration increment update, or full organizer update
+    match /camps/{campId} {
+      allow get: if isValidId(campId) && campId == 'hq-camp-2026';
+      allow list: if false;
+      allow create: if isValidId(campId) &&
+        isValidCamp(incoming(), campId) &&
+        incoming().nextQueueNumber == 0 &&
+        incoming().nextQueueOrder == 0 &&
+        incoming().currentlyCalledToken == null &&
+        incoming().counts.total == 0;
+      allow update: if isValidId(campId) &&
+        isValidCamp(incoming(), campId) && (
+          isOrganizer() ||
+          isValidCampRegistrationUpdate()
+        );
+      allow delete: if false;
+    }
+
+    // 2. Donors (contains PII: fullName, mobile, email):
+    // Public create ONLY with waiting status + atomic public_token creation;
+    // Organizer-only get, list, update, and demo-only delete.
+    match /donors/{token} {
+      allow get: if isValidToken(token) && isOrganizer();
+      allow list: if isOrganizer();
+      allow create: if isValidToken(token) &&
+        isValidDonor(incoming(), token) && (
+          (isOrganizer() && incoming().isDemo == true) ||
+          (
+            incoming().status == 'waiting' &&
+            incoming().isDemo == false &&
+            incoming().calledAt == null &&
+            incoming().screeningAt == null &&
+            incoming().donationAt == null &&
+            incoming().completedAt == null &&
+            incoming().skippedAt == null &&
+            existsAfter(/databases/$(database)/documents/public_tokens/$(token))
+          )
+        );
+      allow update: if isValidToken(token) &&
+        isOrganizer() &&
+        isValidDonor(incoming(), token) &&
+        existing().status != 'completed' &&
+        incoming().id == existing().id &&
+        incoming().token == existing().token &&
+        incoming().campId == existing().campId &&
+        incoming().queueNumber == existing().queueNumber &&
+        incoming().registeredAt == existing().registeredAt &&
+        isValidQueueTransition(existing().status, incoming().status) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'queueOrder', 'calledAt', 'screeningAt',
+          'donationAt', 'completedAt', 'skippedAt', 'updatedAt', 'statusHistory'
+        ]);
+      allow delete: if isValidToken(token) && isOrganizer();
+    }
+
+    // 3. Public Tokens (zero PII):
+    // Public single-document get by exact token ID; no public listing.
+    match /public_tokens/{token} {
+      allow get: if isValidToken(token);
+      allow list: if isOrganizer();
+      allow create: if isValidToken(token) &&
+        isValidPublicToken(incoming(), token) && (
+          (isOrganizer() && incoming().isDemo == true) ||
+          (
+            incoming().status == 'waiting' &&
+            incoming().isDemo == false &&
+            existsAfter(/databases/$(database)/documents/donors/$(token))
+          )
+        );
+      allow update: if isValidToken(token) &&
+        isOrganizer() &&
+        isValidPublicToken(incoming(), token) &&
+        existing().status != 'completed' &&
+        isValidQueueTransition(existing().status, incoming().status) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'queueOrder', 'calledAt', 'screeningAt',
+          'donationAt', 'completedAt', 'skippedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidToken(token) && isOrganizer();
+    }
+
+    // 4. Mobile Locks (no name/email, keyed by campId_mobile):
+    // Public single-document get to prevent duplicate registrations; no listing.
+    match /mobile_locks/{lockId} {
+      allow get: if isValidId(lockId);
+      allow list: if isOrganizer();
+      allow create: if isValidId(lockId) &&
+        isValidMobileLock(incoming(), lockId) && (
+          (isOrganizer() && incoming().isDemo == true) ||
+          (incoming().isDemo == false && existsAfter(/databases/$(database)/documents/donors/$(incoming().token)))
+        );
+      allow update: if false;
+      allow delete: if isValidId(lockId) && isOrganizer();
+    }
+
+    // 5. Activities feed: organizer-only reads, validated creates, demo-only deletes
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isOrganizer();
+      allow list: if isOrganizer();
+      allow create: if isValidId(activityId) &&
+        isValidActivity(incoming(), activityId) && (
+          isOrganizer() ||
+          (incoming().action == 'registered' && incoming().toStatus == 'waiting' && incoming().isDemo == false)
+        );
+      allow update: if false;
+      allow delete: if isValidId(activityId) && isOrganizer();
+    }
+
+    // 6. Organizers allowlist: self-read only, no client writes
+    match /organizers/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

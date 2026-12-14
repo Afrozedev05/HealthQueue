@@ -1,0 +1,6 @@
+{
+  "name": "HealthQueue",
+  "description": "Smart Blood Donation Camp Queue Management System for registration, QR check-in, live queue tracking, and waiting-time estimation.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
